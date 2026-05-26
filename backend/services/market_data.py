@@ -7,6 +7,13 @@ import requests
 BINANCE_24HR_TICKER_URL = "https://api.binance.com/api/v3/ticker/24hr"
 BTCUSDT_SYMBOL = "BTCUSDT"
 REQUEST_TIMEOUT_SECONDS = 10
+DEMO_BTC_MARKET_DATA = {
+    "symbol": BTCUSDT_SYMBOL,
+    "current_price": 69000.0,
+    "price_change": 345.0,
+    "price_change_percent": 0.5,
+    "volume_24h": 12345.0,
+}
 
 
 class MarketDataError(Exception):
@@ -26,8 +33,8 @@ def fetch_btc_market_data() -> dict[str, str | float]:
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
-    except requests.RequestException as exc:
-        raise MarketDataError("Unable to fetch BTCUSDT market data") from exc
+    except requests.RequestException:
+        return demo_btc_market_data("Market data provider request failed")
 
     try:
         payload: dict[str, Any] = response.json()
@@ -41,6 +48,17 @@ def fetch_btc_market_data() -> dict[str, str | float]:
             "price_change_percent": float(payload["priceChangePercent"]),
             "volume_24h": float(payload["volume"]),
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "source": "live",
+            "warning": None,
         }
-    except (KeyError, TypeError, ValueError) as exc:
-        raise MarketDataError("Invalid BTCUSDT market data response") from exc
+    except (KeyError, TypeError, ValueError):
+        return demo_btc_market_data("Market payload could not be parsed")
+
+
+def demo_btc_market_data(reason: str = "Live market data unavailable") -> dict[str, str | float | None]:
+    return {
+        **DEMO_BTC_MARKET_DATA,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "source": "fallback",
+        "warning": reason,
+    }

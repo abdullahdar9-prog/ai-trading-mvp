@@ -9,6 +9,22 @@ MAX_RISK_PERCENT = 1
 TRADING_MODE = "paper"
 
 
+def _result(
+    approved: bool,
+    reason: str,
+    risk_reward_ratio: float | None,
+) -> dict[str, bool | str | float | int | None]:
+    return {
+        "approved": approved,
+        "reason": reason,
+        "risk_reward_ratio": risk_reward_ratio,
+        "max_risk_percent": MAX_RISK_PERCENT,
+        "mode": TRADING_MODE,
+        "source": "live",
+        "warning": None,
+    }
+
+
 def _calculate_risk_reward_ratio(
     decision: Decision,
     entry_price: float,
@@ -32,7 +48,7 @@ def evaluate_trade_risk(
     symbol: str,
     decision: Decision,
     confidence: float,
-    entry_price: float,
+    entry_price: float | None,
     stop_loss: float | None,
     take_profit: float | None,
 ) -> dict[str, bool | str | float | int | None]:
@@ -40,13 +56,10 @@ def evaluate_trade_risk(
     risk_reward_ratio: float | None = None
 
     if decision == "WAIT":
-        return {
-            "approved": False,
-            "reason": "WAIT decisions are not tradeable",
-            "risk_reward_ratio": risk_reward_ratio,
-            "max_risk_percent": MAX_RISK_PERCENT,
-            "mode": TRADING_MODE,
-        }
+        return _result(False, "WAIT decisions are not tradeable", risk_reward_ratio)
+
+    if entry_price is None:
+        return _result(False, "Entry price is required", risk_reward_ratio)
 
     if stop_loss is not None and take_profit is not None:
         risk_reward_ratio = _calculate_risk_reward_ratio(
@@ -57,45 +70,15 @@ def evaluate_trade_risk(
         )
 
     if confidence < MIN_CONFIDENCE:
-        return {
-            "approved": False,
-            "reason": "Confidence too low",
-            "risk_reward_ratio": risk_reward_ratio,
-            "max_risk_percent": MAX_RISK_PERCENT,
-            "mode": TRADING_MODE,
-        }
+        return _result(False, "Confidence too low", risk_reward_ratio)
 
     if stop_loss is None:
-        return {
-            "approved": False,
-            "reason": "Stop loss is required",
-            "risk_reward_ratio": risk_reward_ratio,
-            "max_risk_percent": MAX_RISK_PERCENT,
-            "mode": TRADING_MODE,
-        }
+        return _result(False, "Stop loss is required", risk_reward_ratio)
 
     if take_profit is None:
-        return {
-            "approved": False,
-            "reason": "Take profit is required",
-            "risk_reward_ratio": risk_reward_ratio,
-            "max_risk_percent": MAX_RISK_PERCENT,
-            "mode": TRADING_MODE,
-        }
+        return _result(False, "Take profit is required", risk_reward_ratio)
 
     if risk_reward_ratio < MIN_RISK_REWARD_RATIO:
-        return {
-            "approved": False,
-            "reason": "Risk/reward ratio too low",
-            "risk_reward_ratio": risk_reward_ratio,
-            "max_risk_percent": MAX_RISK_PERCENT,
-            "mode": TRADING_MODE,
-        }
+        return _result(False, "Risk/reward ratio too low", risk_reward_ratio)
 
-    return {
-        "approved": True,
-        "reason": f"{symbol.upper()} risk checks passed for paper trading",
-        "risk_reward_ratio": risk_reward_ratio,
-        "max_risk_percent": MAX_RISK_PERCENT,
-        "mode": TRADING_MODE,
-    }
+    return _result(True, f"{symbol.upper()} risk checks passed for paper trading", risk_reward_ratio)

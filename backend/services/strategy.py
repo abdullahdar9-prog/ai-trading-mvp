@@ -24,6 +24,8 @@ def generate_btc_strategy_signal() -> dict[str, str | float | None]:
     symbol = str(market_data["symbol"])
     current_price = float(market_data["current_price"])
     price_change_percent = float(market_data.get("price_change_percent", 0.0))
+    source = str(market_data.get("source", "live"))
+    warning = market_data.get("warning")
 
     decision: Decision
     entry_price: float | None = None
@@ -64,4 +66,6 @@ def generate_btc_strategy_signal() -> dict[str, str | float | None]:
         "take_profit": take_profit,
         "reason": reason,
         "timestamp": datetime.now(timezone.utc).isoformat(),
+        "source": source,
+        "warning": warning,
     }
