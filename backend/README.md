@@ -90,6 +90,35 @@ Example BUY/SELL response:
 For unclear movement the endpoint returns `WAIT` with `entry_price`, `stop_loss`,
 and `take_profit` set to `null`.
 
+## Test The Strategy Endpoint
+
+Run a syntax check from the repository root:
+
+```powershell
+python -m compileall backend\main.py backend\services
+```
+
+Start the API from the `backend` folder:
+
+```powershell
+uvicorn main:app --reload
+```
+
+In a second terminal, call the strategy endpoint:
+
+```powershell
+Invoke-RestMethod -Uri http://127.0.0.1:8000/strategy/btc
+```
+
+Expected result:
+
+- `decision` is one of `BUY`, `SELL`, or `WAIT`
+- `symbol` is `BTCUSDT`
+- `confidence`, `reason`, and `timestamp` are present
+- `BUY` and `SELL` include `entry_price`, `stop_loss`, and `take_profit`
+- `WAIT` returns `null` for `entry_price`, `stop_loss`, and `take_profit`
+- The response is paper-trading only and does not place orders
+
 Open a paper trade:
 
 ```powershell
