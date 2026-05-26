@@ -10,6 +10,7 @@ This is paper-trading only:
 - No broker APIs
 - Binance public API is used for read-only BTCUSDT market data only
 - Strategy signals are rule-based and paper-trading only
+- Risk checks approve or reject paper-trading signals only
 
 ## Setup
 
@@ -41,6 +42,7 @@ The API will be available at:
 - `GET /account` - fake paper account balance
 - `GET /market/btc` - live BTCUSDT price and 24h volume from Binance public API
 - `GET /strategy/btc` - rule-based BTCUSDT paper-trading signal
+- `POST /risk/evaluate` - paper-trading risk management approval check
 - `GET /trades` - trade history
 - `POST /trades/open` - open a fake paper trade
 - `POST /trades/close` - close a fake paper trade
@@ -90,6 +92,40 @@ Example BUY/SELL response:
 For unclear movement the endpoint returns `WAIT` with `entry_price`, `stop_loss`,
 and `take_profit` set to `null`.
 
+Evaluate a paper-trading risk decision:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/risk/evaluate -ContentType "application/json" -Body '{"symbol":"BTCUSDT","decision":"BUY","confidence":0.72,"entry_price":69000,"stop_loss":67620,"take_profit":71760}'
+```
+
+Example approved response:
+
+```json
+{
+  "approved": true,
+  "reason": "BTCUSDT risk checks passed for paper trading",
+  "risk_reward_ratio": 2.0,
+  "max_risk_percent": 1,
+  "mode": "paper"
+}
+```
+
+Example rejected response:
+
+```json
+{
+  "approved": false,
+  "reason": "Confidence too low",
+  "risk_reward_ratio": 1.2,
+  "max_risk_percent": 1,
+  "mode": "paper"
+}
+```
+
+The risk agent rejects `WAIT` decisions, confidence below `0.65`, missing
+`stop_loss`, missing `take_profit`, and risk/reward ratios below `1.5`.
+It does not place real orders and does not connect to a broker.
+
 ## Test The Strategy Endpoint
 
 Run a syntax check from the repository root:
@@ -118,6 +154,40 @@ Expected result:
 - `BUY` and `SELL` include `entry_price`, `stop_loss`, and `take_profit`
 - `WAIT` returns `null` for `entry_price`, `stop_loss`, and `take_profit`
 - The response is paper-trading only and does not place orders
+
+## Test The Risk Endpoint
+
+Start the API from the `backend` folder:
+
+```powershell
+uvicorn main:app --reload
+```
+
+In a second terminal, call the risk endpoint with an approvable signal:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/risk/evaluate -ContentType "application/json" -Body '{"symbol":"BTCUSDT","decision":"BUY","confidence":0.72,"entry_price":69000,"stop_loss":67620,"take_profit":71760}'
+```
+
+Expected result:
+
+- `approved` is `true`
+- `risk_reward_ratio` is `2.0`
+- `max_risk_percent` is `1`
+- `mode` is `paper`
+
+Call it with a low-confidence signal:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/risk/evaluate -ContentType "application/json" -Body '{"symbol":"BTCUSDT","decision":"BUY","confidence":0.50,"entry_price":100,"stop_loss":90,"take_profit":112}'
+```
+
+Expected result:
+
+- `approved` is `false`
+- `reason` is `Confidence too low`
+- `risk_reward_ratio` is `1.2`
+- `mode` is `paper`
 
 Open a paper trade:
 

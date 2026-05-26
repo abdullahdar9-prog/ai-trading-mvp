@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from services.market_data import MarketDataError, fetch_btc_market_data
+from services.risk import evaluate_trade_risk
 from services.strategy import generate_btc_strategy_signal
 
 
@@ -72,6 +73,23 @@ class StrategySignal(BaseModel):
     timestamp: str
 
 
+class RiskEvaluationRequest(BaseModel):
+    symbol: str = Field(..., min_length=1, examples=["BTCUSDT"])
+    decision: Literal["BUY", "SELL", "WAIT"]
+    confidence: float = Field(..., ge=0, le=1, examples=[0.72])
+    entry_price: float = Field(..., gt=0, examples=[69000.0])
+    stop_loss: float | None = Field(None, gt=0, examples=[67620.0])
+    take_profit: float | None = Field(None, gt=0, examples=[71760.0])
+
+
+class RiskEvaluation(BaseModel):
+    approved: bool
+    reason: str
+    risk_reward_ratio: float | None
+    max_risk_percent: int
+    mode: Literal["paper"]
+
+
 @app.get("/")
 def health_check() -> dict[str, str]:
     return {"status": "ok", "mode": "paper"}
@@ -103,6 +121,18 @@ def get_btc_strategy_signal() -> dict[str, str | float | None]:
         return generate_btc_strategy_signal()
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/risk/evaluate", response_model=RiskEvaluation)
+def evaluate_risk(request: RiskEvaluationRequest) -> dict:
+    return evaluate_trade_risk(
+        symbol=request.symbol,
+        decision=request.decision,
+        confidence=request.confidence,
+        entry_price=request.entry_price,
+        stop_loss=request.stop_loss,
+        take_profit=request.take_profit,
+    )
 
 
 @app.post("/trades/open", response_model=Trade)
